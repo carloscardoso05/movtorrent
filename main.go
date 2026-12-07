@@ -72,15 +72,26 @@ func fileTransferHandler(s network.Stream) {
 	}
 	defer file.Close()
 
-	_, err = io.Copy(s, file)
+	start := time.Now()
+	n, err := io.Copy(s, file)
+	elapsed := time.Since(start)
 
 	if err != nil {
 		log.Fatal(err)
 	}
 
+	throughputMBs := (float64(n) / (1024 * 1024)) / elapsed.Seconds()
+	log.Printf("[server] arch=p2p peer=%s bytes=%d duration_ms=%.3f throughput_MBs=%.2f\n",
+		s.Conn().RemotePeer(), n, msFloat(elapsed), throughputMBs)
 }
 
-func downloadFile(ctx context.Context, h host.Host, p peer.ID) {
+func msFloat(d time.Duration) float64 {
+	return float64(d.Microseconds()) / 1000.0
+}
+
+func downloadFile(ctx context.Context, h host.Host, p peer.ID, outputPath string) {
+	start := time.Now()
+
 	s, err := h.NewStream(ctx, p, FileTransferProtocol)
 
 	if err != nil {
@@ -89,17 +100,27 @@ func downloadFile(ctx context.Context, h host.Host, p peer.ID) {
 
 	defer s.Close()
 
-	new_file, err := os.Create("videos/video-worked.mp4")
+	dialDuration := time.Since(start)
+
+	new_file, err := os.Create(outputPath)
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer new_file.Close()
 
-	_, err = io.Copy(new_file, bufio.NewReader(s))
+	transferStart := time.Now()
+	n, err := io.Copy(new_file, bufio.NewReader(s))
+	transferDuration := time.Since(transferStart)
 
 	if err != nil {
 		log.Fatal(err)
 	}
+
+	totalDuration := time.Since(start)
+	throughputMBs := (float64(n) / (1024 * 1024)) / transferDuration.Seconds()
+
+	fmt.Printf("[metrics] arch=p2p peer=%s bytes=%d dial_latency_ms=%.3f transfer_duration_ms=%.3f total_duration_ms=%.3f throughput_MBs=%.2f\n",
+		p, n, msFloat(dialDuration), msFloat(transferDuration), msFloat(totalDuration), throughputMBs)
 }
 
 func main() {
@@ -133,10 +154,15 @@ func main() {
 			log.Fatal(err)
 		}
 
+		outputPath := "videos/video-worked.mp4"
+		if len(os.Args) > 3 {
+			outputPath = os.Args[3]
+		}
+
 		for p := range newPeerDHT.FindProvidersAsync(context.Background(), c, 0) {
 			newPeer.Connect(context.Background(), p)
 
-			downloadFile(context.Background(), newPeer, p.ID)
+			downloadFile(context.Background(), newPeer, p.ID, outputPath)
 		}
 
 		fmt.Println("Finished Writing File")
