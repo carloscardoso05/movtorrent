@@ -22,12 +22,10 @@ export function QRPanel({ url, compact = false }: QRPanelProps) {
   return (
     <aside className={`qr-card${compact ? ' qr-card--compact' : ''}`}>
       <div className="qr-copy">
-        <p className="qr-kicker">Entrar pela rede</p>
-        <h2>Escaneie ou abra o endereço.</h2>
-        <p className="qr-note">A sala aparece sozinha.</p>
+        <h2>Escaneie para entrar.</h2>
       </div>
       <div className="qr-frame">
-        <img src="/qr" width={360} height={360} alt="QR code para abrir o MovTorrent na rede local" />
+        <img src="/qr" width={360} height={360} alt="QR code para abrir o MovTorrent" />
       </div>
       <div className="qr-url">
         <code>{url}</code>

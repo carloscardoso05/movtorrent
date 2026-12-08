@@ -25,7 +25,7 @@ Malha WebTorrent/WebRTC (peças, sem passar pelo servidor):
 - O servidor não tem endpoint de upload de filme. O hospedeiro mantém a aba aberta enquanto semeia.
 - **Home enxuta:** hero curto, formulário só com escolha de arquivo e botão **Criar sala**, QR e lista de salas. A sala recebe o nome do arquivo; não há campos de nome/título nem painel “como funciona”.
 - **Sala enxuta:** progresso, mapa de peças colorido pela fonte, ações e QR do host. Sem diário de atividade, painéis explicativos ou estatísticas redundantes.
-- **Mapa de peças por fonte:** cada célula é uma peça e a cor indica o peer que mais enviou bytes daquela peça, obtido de `wire.on('piece')` e escolhido pelo hook `pieceSources`. O host mostra peças locais com cor neutra, peças de origem desconhecida ficam cinzas e peças faltando ficam escuras. A legenda mostra cor + label do par + quantidade de peças recebidas daquele par, incluindo “Neste dispositivo” e “faltando”; cada peça tem tooltip. O mapa é **por navegador**: mostra quem contribuiu para aquele dispositivo, não um mapa global do enxame.
+- **Mapa de peças:** cada célula é uma peça e a cor indica o peer que mais enviou bytes daquela peça, obtido de `wire.on('piece')` e escolhido pelo hook `pieceSources`. O host mostra peças locais com cor neutra, peças de origem desconhecida ficam cinzas e peças faltando ficam escuras. A legenda mostra cor + label do par + quantidade de peças recebidas daquele par, incluindo “Você”; “faltando” só aparece quando houver peças faltando; cada peça tem tooltip. O mapa é **por navegador**: mostra quem contribuiu para aquele dispositivo, não um mapa global do enxame.
 - A sala vive em memória e expira **120 s** após o último heartbeat do host. Mantenha a aba do host aberta e ativa.
 
 ## Requisitos

@@ -34,7 +34,7 @@ export function sourceColor(sourceId: string, peers: readonly PeerTraffic[]): st
 }
 
 export function sourceLabel(sourceId: string, peers: readonly PeerTraffic[]): string {
-  if (sourceId === 'local') return 'Neste dispositivo'
+  if (sourceId === 'local') return 'Você'
   if (sourceId === 'unknown') return 'Origem desconhecida'
 
   const index = peerIndex(sourceId, peers)

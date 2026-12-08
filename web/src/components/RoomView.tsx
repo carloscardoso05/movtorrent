@@ -53,8 +53,6 @@ export function RoomView({
   const length = snapshot.length || room.size
   const isListed = rooms.some((item) => item.id === room.id)
   const hostGone = role === 'peer' && connected && !isListed
-  const status = role === 'host' ? 'Semeando' : snapshot.done ? 'Semeando' : snapshot.ready ? 'Baixando' : 'Conectando'
-  const statusClass = snapshot.done || role === 'host' ? 'is-seeding' : snapshot.ready ? 'is-downloading' : 'is-connecting'
 
   useEffect(() => {
     if (role !== 'host' && (snapshot.done || snapshot.progress >= 0.999)) return
@@ -91,14 +89,9 @@ export function RoomView({
           <span aria-hidden="true">←</span> Salas
         </button>
         <div className="room-identity">
-          <span className={`room-status ${statusClass}`}>
-            <span className="status-dot" aria-hidden="true" />
-            {status}
-          </span>
           <h1>{room.name}</h1>
-          <p className="room-subtitle rv-file-line">
-            {room.fileName} <span aria-hidden="true">·</span> {formatBytes(room.size)}{' '}
-            <span aria-hidden="true">·</span> {pieceCount} peças
+          <p className="room-subtitle">
+            {formatBytes(room.size)} <span aria-hidden="true">·</span> {pieceCount} peças
           </p>
         </div>
       </header>
@@ -118,7 +111,7 @@ export function RoomView({
         </div>
       )}
 
-      <div className="room-layout">
+      <div className={`room-layout${role === 'host' ? '' : ' rv-single'}`}>
         <section className="progress-panel" aria-labelledby="progress-heading">
           <div className="progress-head rv-progress-head">
             <div>
@@ -159,18 +152,16 @@ export function RoomView({
           <div className="progress-meta">
             <span>
               {role === 'host'
-                ? `${formatBytes(length)} no ar`
+                ? formatBytes(length)
                 : `${formatBytes(snapshot.downloaded)} de ${formatBytes(length)}`}
             </span>
-            <span>
-              {role === 'host'
-                ? 'semeando'
-                : snapshot.done
-                  ? 'download concluído'
-                  : snapshot.ready
-                    ? `${formatDuration(snapshot.timeRemaining)} restantes`
-                    : 'conectando ao enxame…'}
-            </span>
+            {(role === 'host' || snapshot.done || snapshot.ready) && (
+              <span>
+                {role === 'host' || snapshot.done
+                  ? 'Semeando'
+                  : `${formatDuration(snapshot.timeRemaining)} restantes`}
+              </span>
+            )}
           </div>
 
           {role === 'peer' && !snapshot.ready && (
@@ -205,35 +196,14 @@ export function RoomView({
           </div>
         </section>
 
-        <div className="room-side rv-side">
-          {role === 'host' && (
+        {role === 'host' && (
+          <div className="room-side rv-side">
             <div className="rv-invite">
               <QRPanel url={config.lanURL} compact />
               <p className="side-note rv-side-note">Mantenha esta aba aberta.</p>
             </div>
-          )}
-
-          <section className="side-panel rv-stats-panel" aria-labelledby="stats-title">
-            <h2 className="sr-only" id="stats-title">
-              Estatísticas da sala
-            </h2>
-            <dl className="rv-stats">
-              <div>
-                <dt>Pares</dt>
-                <dd>{snapshot.numPeers}</dd>
-              </div>
-              <div>
-                <dt>Baixado</dt>
-                <dd>{role === 'host' ? formatBytes(room.size) : formatBytes(snapshot.downloaded)}</dd>
-              </div>
-              <div>
-                <dt>Enviado</dt>
-                <dd>{formatBytes(snapshot.uploaded)}</dd>
-              </div>
-            </dl>
-            {role === 'peer' && <p className="side-note rv-side-note">Deixe esta aba aberta para semear.</p>}
-          </section>
-        </div>
+          </div>
+        )}
       </div>
 
       {showPlayer && playerSrc && (

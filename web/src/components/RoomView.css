@@ -14,21 +14,20 @@
   line-height: 1.02;
 }
 
-.rv-room .room-status {
-  margin-bottom: 6px;
-}
-
 .rv-room .room-subtitle {
-  margin-top: 8px;
-}
-
-.rv-file-line {
-  overflow-wrap: anywhere;
+  margin-top: 6px;
+  color: var(--ink-dim);
+  font-family: var(--font-body);
+  font-size: 14px;
 }
 
 .rv-room .room-layout {
   grid-template-columns: minmax(0, 1fr) 320px;
   gap: 20px;
+}
+
+.rv-room .room-layout.rv-single {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .rv-room .progress-panel {
@@ -62,17 +61,15 @@
 
 .rv-traffic dt {
   color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-family: var(--font-body);
+  font-size: 12px;
 }
 
 .rv-traffic dd {
   margin: 2px 0 0;
   color: var(--ink);
-  font-family: var(--font-mono);
-  font-size: 13px;
+  font-family: var(--font-body);
+  font-size: 15px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -144,46 +141,8 @@
 .rv-room .rv-side-note {
   margin-top: 12px;
   color: var(--muted);
-  font-size: 12px;
-  line-height: 1.45;
-}
-
-.rv-room .rv-stats-panel {
-  padding: 16px;
-}
-
-.rv-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin: 0;
-}
-
-.rv-stats > div {
-  min-width: 0;
-}
-
-.rv-stats dt {
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.rv-stats dd {
-  margin: 3px 0 0;
-  overflow: hidden;
-  color: var(--ink);
-  font-family: var(--font-mono);
   font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.rv-stats-panel .rv-side-note {
-  margin-top: 14px;
+  line-height: 1.45;
 }
 
 /* The player is only opened from this room; drop its redundant session kicker. */
@@ -210,10 +169,6 @@
   .rv-invite .qr-card--compact .qr-frame {
     width: min(100%, 190px);
   }
-
-  .rv-stats dd {
-    font-size: 14px;
-  }
 }
 
 @media (max-width: 680px) {
@@ -237,16 +192,7 @@
     font-size: 12px;
   }
 
-  .rv-room .rv-invite,
-  .rv-room .rv-stats-panel {
+  .rv-room .rv-invite {
     padding: 14px;
-  }
-
-  .rv-stats {
-    gap: 8px;
-  }
-
-  .rv-stats dd {
-    font-size: 12px;
   }
 }

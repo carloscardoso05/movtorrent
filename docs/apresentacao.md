@@ -38,7 +38,7 @@ Peça para dois ou três dispositivos abrirem o endereço. A lista de salas est�
 No notebook host, escolha o clipe e clique em **Criar sala**. A sala recebe o nome do arquivo; não há campo de nome/título. Mostre:
 
 - a sala aparecendo na lista dos outros dispositivos;
-- o mapa de peças cheio no host, com as peças locais em cor neutra e “Neste dispositivo” na legenda;
+- o mapa de peças no host, com as peças locais em cor neutra e “Você” na legenda;
 - o QR no painel da sala;
 - o status “Semeando”.
 

@@ -21,14 +21,6 @@ export function Header() {
       <div className="brand" aria-label="MovTorrent">
         <ReelMark />
         <span className="brand-name">MovTorrent</span>
-        <span className="brand-tag">cinema em pedaços</span>
-      </div>
-
-      <div className="topbar-actions">
-        <span className="net-pill">
-          <span className="live-dot" aria-hidden="true" />
-          rede local
-        </span>
       </div>
     </header>
   )

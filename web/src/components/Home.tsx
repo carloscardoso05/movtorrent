@@ -81,7 +81,7 @@ export function Home({
     <main className="home">
       <section className="hero hero--compact">
         <div className="hero-copy">
-          <h1>Compartilhe o filme. Cada um leva um pedaço.</h1>
+          <h1>Assistir juntos</h1>
           <p className="hero-lede">
             Escolha um vídeo e abra a sala. Quem entra baixa direto dos outros navegadores, sem upload para servidor.
           </p>
@@ -129,7 +129,7 @@ export function Home({
               <span className="dropzone-empty">
                 <strong>Arraste o filme aqui</strong>
                 <span>ou clique para escolher no computador</span>
-                <small>MP4, WebM ou MKV. O arquivo não sobe para lugar nenhum.</small>
+                <small>MP4, WebM ou MKV.</small>
               </span>
             )}
           </label>
@@ -160,7 +160,7 @@ export function Home({
                 'Criar sala'
               )}
             </button>
-            <p className="form-note">Mantenha esta aba aberta para semear.</p>
+            <p className="form-note">Mantenha esta aba aberta.</p>
           </div>
         </form>
 

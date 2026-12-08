@@ -99,7 +99,7 @@ export function PieceGrid({ pieceCount, verified, owners, peers }: PieceGridProp
   return (
     <div className="piece-block">
       <div className="piece-head">
-        <span className="piece-title">Mapa de peças por fonte</span>
+        <span className="piece-title">Peças</span>
         <span className="piece-count">
           {verifiedCount} / {pieceCount}
         </span>
@@ -142,13 +142,13 @@ export function PieceGrid({ pieceCount, verified, owners, peers }: PieceGridProp
             <span className="piece-source-count">{pieceCountLabel(count)}</span>
           </li>
         ))}
-        <li className="piece-source-item piece-source-item--missing">
-          <span className="piece-source-dot piece-source-dot--missing" aria-hidden="true" />
-          <span className="piece-source-name">faltando</span>
-          {missingCount > 0 && (
+        {missingCount > 0 && (
+          <li className="piece-source-item piece-source-item--missing">
+            <span className="piece-source-dot piece-source-dot--missing" aria-hidden="true" />
+            <span className="piece-source-name">faltando</span>
             <span className="piece-source-count">{pieceCountLabel(missingCount)}</span>
-          )}
-        </li>
+          </li>
+        )}
       </ul>
     </div>
   )

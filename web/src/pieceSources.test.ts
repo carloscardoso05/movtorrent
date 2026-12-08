@@ -47,7 +47,7 @@ describe('sourceColor', () => {
 
 describe('sourceLabel', () => {
   it('labels local, peer and unknown sources', () => {
-    expect(sourceLabel('local', peers)).toBe('Neste dispositivo')
+    expect(sourceLabel('local', peers)).toBe('Você')
     expect(sourceLabel('peer-b', peers)).toBe('Par 2')
     expect(sourceLabel('unknown', peers)).toBe('Origem desconhecida')
   })

@@ -31,7 +31,7 @@ export default function App() {
   }, [reloadKey])
 
   useEffect(() => {
-    document.title = torrent.session ? `${torrent.session.room.name} · MovTorrent` : 'MovTorrent · cinema em pedaços'
+    document.title = torrent.session ? `${torrent.session.room.name} · MovTorrent` : 'MovTorrent'
   }, [torrent.session])
 
   if (configError && !config) {
@@ -70,7 +70,7 @@ export default function App() {
         <main className="center-screen">
           <div className="loading-screen">
             <span className="spinner spinner--large" aria-hidden="true" />
-            <h1>Acendendo o projetor…</h1>
+            <h1>Carregando…</h1>
             <p>Conectando ao servidor local.</p>
           </div>
         </main>
@@ -115,7 +115,6 @@ export default function App() {
 
       <footer className="footer">
         <span>MovTorrent {config.version}</span>
-        <span>O arquivo não passa pelo servidor.</span>
       </footer>
     </div>
   )

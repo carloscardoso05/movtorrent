@@ -10,26 +10,26 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 14px;
-  margin: 10px 0 0;
+  gap: 8px 16px;
+  margin: 12px 0 0;
   padding: 0;
   list-style: none;
   color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 10px;
+  font-family: var(--font-body);
+  font-size: 12px;
   line-height: 1.45;
 }
 
 .piece-source-item {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
 }
 
 .piece-source-dot {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   flex: 0 0 auto;
   border-radius: 1px;
   box-shadow: 0 0 0 1px rgba(8, 11, 16, 0.55);
@@ -50,13 +50,6 @@
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-@media (max-width: 380px) {
-  .piece-source-legend {
-    gap: 5px 12px;
-    font-size: 9.5px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
