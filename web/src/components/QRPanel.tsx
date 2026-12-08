@@ -22,9 +22,9 @@ export function QRPanel({ url, compact = false }: QRPanelProps) {
   return (
     <aside className={`qr-card${compact ? ' qr-card--compact' : ''}`}>
       <div className="qr-copy">
-        <p className="qr-kicker">Entre pela rede</p>
-        <h2>O QR abre este painel.</h2>
-        <p className="qr-note">Escaneie com a câmera do celular. A sala aparece sozinha — ninguém digita código.</p>
+        <p className="qr-kicker">Entrar pela rede</p>
+        <h2>Escaneie ou abra o endereço.</h2>
+        <p className="qr-note">A sala aparece sozinha.</p>
       </div>
       <div className="qr-frame">
         <img src="/qr" width={360} height={360} alt="QR code para abrir o MovTorrent na rede local" />
@@ -37,11 +37,9 @@ export function QRPanel({ url, compact = false }: QRPanelProps) {
       </div>
       {isLocal && (
         <p className="inline-warning">
-          Este servidor está em localhost. Para outros dispositivos entrarem, conecte o notebook ao hotspot e reinicie
-          com o IP da rede.
+          Este servidor está em localhost. Abra pelo IP da rede para entrar de outro dispositivo.
         </p>
       )}
-      <p className="qr-footnote">O arquivo fica nos navegadores. O servidor só apresenta a sala.</p>
     </aside>
   )
 }

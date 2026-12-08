@@ -1,0 +1,252 @@
+/* RoomView — compact room layout reusing the tokens and primitives from index.css. */
+
+.rv-room .room-top {
+  align-items: center;
+  margin-bottom: 18px;
+}
+
+.rv-room .room-identity {
+  flex: 1;
+}
+
+.rv-room .room-identity h1 {
+  font-size: clamp(1.9rem, 3.6vw, 3.2rem);
+  line-height: 1.02;
+}
+
+.rv-room .room-status {
+  margin-bottom: 6px;
+}
+
+.rv-room .room-subtitle {
+  margin-top: 8px;
+}
+
+.rv-file-line {
+  overflow-wrap: anywhere;
+}
+
+.rv-room .room-layout {
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 20px;
+}
+
+.rv-room .progress-panel {
+  padding: clamp(18px, 2.4vw, 26px);
+}
+
+.rv-progress-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.rv-room .progress-percent {
+  margin-top: 0;
+  font-size: clamp(2.9rem, 5vw, 4.4rem);
+  line-height: 0.9;
+}
+
+.rv-traffic {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0 0 2px;
+}
+
+.rv-traffic > div {
+  min-width: 68px;
+}
+
+.rv-traffic dt {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.rv-traffic dd {
+  margin: 2px 0 0;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rv-room .progress-track {
+  margin-top: 16px;
+}
+
+.rv-room .piece-block {
+  margin-top: 24px;
+}
+
+.rv-actions {
+  margin-top: 22px;
+}
+
+/* Lean sidebar. */
+
+.rv-room .rv-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.rv-invite {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+}
+
+/* QRPanel keeps its markup; inside the room sidebar only the code, URL and
+   localhost warning are useful, so the marketing copy is hidden. */
+.rv-invite .qr-card--compact {
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  animation: none;
+}
+
+.rv-invite .qr-card--compact::before {
+  display: none;
+}
+
+.rv-invite .qr-card--compact .qr-copy,
+.rv-invite .qr-card--compact .qr-footnote {
+  display: none;
+}
+
+.rv-invite .qr-card--compact .qr-frame {
+  width: min(100%, 168px);
+}
+
+.rv-invite .qr-card--compact .qr-url {
+  padding-top: 0;
+}
+
+.rv-invite .qr-card--compact .qr-url code {
+  font-size: 10.5px;
+}
+
+.rv-invite .qr-card--compact .inline-warning {
+  margin-top: 2px;
+  font-size: 11.5px;
+}
+
+.rv-room .rv-side-note {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.rv-room .rv-stats-panel {
+  padding: 16px;
+}
+
+.rv-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.rv-stats > div {
+  min-width: 0;
+}
+
+.rv-stats dt {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.rv-stats dd {
+  margin: 3px 0 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rv-stats-panel .rv-side-note {
+  margin-top: 14px;
+}
+
+/* The player is only opened from this room; drop its redundant session kicker. */
+.rv-room .player-kicker {
+  display: none;
+}
+
+@media (max-width: 1120px) {
+  .rv-room .room-layout {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+}
+
+@media (max-width: 900px) {
+  .rv-room .room-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .rv-room .rv-side {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .rv-invite .qr-card--compact .qr-frame {
+    width: min(100%, 190px);
+  }
+
+  .rv-stats dd {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 680px) {
+  .rv-room .room-identity h1 {
+    font-size: clamp(1.8rem, 8.5vw, 2.6rem);
+  }
+
+  .rv-room .progress-percent {
+    font-size: clamp(3rem, 15vw, 4.2rem);
+  }
+
+  .rv-progress-head {
+    align-items: flex-start;
+  }
+
+  .rv-traffic {
+    gap: 6px 14px;
+  }
+
+  .rv-traffic dd {
+    font-size: 12px;
+  }
+
+  .rv-room .rv-invite,
+  .rv-room .rv-stats-panel {
+    padding: 14px;
+  }
+
+  .rv-stats {
+    gap: 8px;
+  }
+
+  .rv-stats dd {
+    font-size: 12px;
+  }
+}

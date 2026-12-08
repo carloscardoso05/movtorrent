@@ -61,8 +61,8 @@ export interface TorrentSnapshot {
   fileName: string
 }
 
-export interface ActivityItem {
-  id: number
-  text: string
-  tone: 'neutral' | 'good' | 'warn'
+/** A known peer in the room. The label is stable for the whole session. */
+export interface PeerTraffic {
+  id: string
+  label: string
 }

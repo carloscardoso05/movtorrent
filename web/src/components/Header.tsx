@@ -1,8 +1,3 @@
-interface HeaderProps {
-  demoMode: boolean
-  onToggleDemo: (value: boolean) => void
-}
-
 function ReelMark() {
   return (
     <svg className="reel-mark" viewBox="0 0 32 32" aria-hidden="true">
@@ -20,7 +15,7 @@ function ReelMark() {
   )
 }
 
-export function Header({ demoMode, onToggleDemo }: HeaderProps) {
+export function Header() {
   return (
     <header className="topbar">
       <div className="brand" aria-label="MovTorrent">
@@ -34,17 +29,6 @@ export function Header({ demoMode, onToggleDemo }: HeaderProps) {
           <span className="live-dot" aria-hidden="true" />
           rede local
         </span>
-        <label className="demo-switch" title="Limita a velocidade para a plateia acompanhar a troca de peças">
-          <input
-            type="checkbox"
-            checked={demoMode}
-            onChange={(event) => onToggleDemo(event.target.checked)}
-          />
-          <span className="switch-track" aria-hidden="true">
-            <span className="switch-thumb" />
-          </span>
-          <span className="switch-label">Modo demonstração</span>
-        </label>
       </div>
     </header>
   )

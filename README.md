@@ -12,16 +12,21 @@ Notebook servidor (Go, http://IP-da-rede:8080)
   ├── TURN local (fallback de NAT/rede)
   └── tracker público WSS (somente sinalização)
 
-Host (navegador) ── WebTorrent/WebRTC (peças) ── Cliente A
-       │                      ╲──── peças ────── Cliente B
-       └── HTTPS/WSS ── tracker (sinalização)
+Malha WebTorrent/WebRTC (peças, sem passar pelo servidor):
+  Host ◀──▶ A     Host ◀──▶ B     Host ◀──▶ C
+    A ◀──▶ B        A ◀──▶ C        B ◀──▶ C
 ```
 
 - **Go + biblioteca padrão** para o painel HTTP, registro de salas, QR e TURN (Pion).
 - **React + Vite + WebTorrent** no navegador. WebTorrent é BitTorrent sobre WebRTC: peças, hashes, múltiplos pares e seeding.
 - **Tracker público** (`wss://tracker.openwebtorrent.com` e `wss://tracker.webtorrent.dev`) apenas para a sinalização WebRTC. O filme não passa por ele.
 - **TURN local** na porta UDP 3478, com relay em 49160–49200. Só é usado quando a conexão direta falha.
+- **Malha direta:** o WebTorrent conecta os navegadores entre si por WebRTC (A↔B, A↔C, B↔C). O host **não repassa** os dados para os outros: ele é apenas mais um peer, que tem o arquivo completo. O tracker só faz a sinalização. Em `?relay=1`, o TURN local pode retransmitir como fallback de rede, mas esse não é o caminho normal.
 - O servidor não tem endpoint de upload de filme. O hospedeiro mantém a aba aberta enquanto semeia.
+- **Home enxuta:** hero curto, formulário só com escolha de arquivo e botão **Criar sala**, QR e lista de salas. A sala recebe o nome do arquivo; não há campos de nome/título nem painel “como funciona”.
+- **Sala enxuta:** progresso, mapa de peças colorido pela fonte, ações e QR do host. Sem diário de atividade, painéis explicativos ou estatísticas redundantes.
+- **Mapa de peças por fonte:** cada célula é uma peça e a cor indica o peer que mais enviou bytes daquela peça, obtido de `wire.on('piece')` e escolhido pelo hook `pieceSources`. O host mostra peças locais com cor neutra, peças de origem desconhecida ficam cinzas e peças faltando ficam escuras. A legenda mostra cor + label do par + quantidade de peças recebidas daquele par, incluindo “Neste dispositivo” e “faltando”; cada peça tem tooltip. O mapa é **por navegador**: mostra quem contribuiu para aquele dispositivo, não um mapa global do enxame.
+- A sala vive em memória e expira **120 s** após o último heartbeat do host. Mantenha a aba do host aberta e ativa.
 
 ## Requisitos
 
@@ -104,11 +109,11 @@ Exemplos:
 
 1. Conecte o notebook servidor ao hotspot. Rode o executável e permita o firewall.
 2. Outros dispositivos entram no mesmo hotspot e abrem `http://IP:8080` ou escaneiam o QR.
-3. No painel, escolha um MP4 de **20–50 MB** (H.264/AAC), dê um nome à sala e clique em **Criar sala e semear**.
+3. No painel, escolha um MP4 de **30–50 MB** (H.264/AAC) e clique em **Criar sala**. A sala usa o nome do arquivo; não há campo de nome/título.
 4. O dispositivo B clica em **Entrar**. Quando B estiver em ~40%, o dispositivo C entra também.
-5. Mostre no painel de B o campo **Enviado** crescendo enquanto ele ainda baixa, e no C o **Baixado** subindo com 2 pares. Depois abra **Assistir** no B.
+5. No dispositivo C, abra o mapa de peças e a legenda. Mostre **duas ou mais cores** e as contagens de peças recebidas do host e de B — é a prova de que C recebeu dados direto de B. Se aparecer só uma cor naquele instante, explique que aquele cliente recebeu tudo de uma fonte até ali e aguarde mais alguns segundos. Depois abra **Assistir** no B.
 
-O **modo demonstração** vem ligado: limita o download dos clientes a 1,5 MB/s e o upload do host a 3 MB/s. Sem isso, um clipe pequeno termina antes de a plateia ver o enxame. O interruptor fica no topo da página.
+O app roda na velocidade real da rede, sem limite artificial de upload/download. Para a plateia acompanhar o enxame, use um clipe de **30–50 MB** (ou maior se a rede permitir). O mapa é a evidência visual: a cor de cada peça indica o par que **mais enviou bytes** daquela peça para este navegador.
 
 ### Se a rede isolar os dispositivos
 
@@ -127,7 +132,7 @@ Nesse modo o WebRTC é obrigado a usar o TURN local. Se funcionar aí, a demo ta
 go test ./...
 go vet ./...
 
-# Frontend: funções de formatação/grade de peças
+# Frontend: formatação, grade de peças e fontes por peça
 cd web
 npm test
 npm run lint
@@ -141,6 +146,8 @@ O fluxo real foi validado com três contextos de navegador: host + dois clientes
 ```text
 cmd/movtorrent/        produto: main, registro de salas, API/SSE, QR, TURN, IP, testes
 web/                   UI React/Vite e WebTorrent; dist embutido no binário Go
+web/src/components/    Home, sala, player e PieceGrid (mapa colorido pela fonte)
+web/src/               hooks e estado, incluindo pieceSources (fonte real por peça)
 web/src/vendor/        bundle browser do WebTorrent (gerado por scripts/copy-vendor.mjs)
 centralized/           baseline TCP cliente-servidor do trabalho original
 main.go                protótipo libp2p direto do trabalho original
@@ -171,16 +178,20 @@ O produto novo usa Go no backend e uma biblioteca de torrent pronta no navegador
 | Outros dispositivos não abrem a página | firewall, redes diferentes ou isolamento do hotspot | permita o app nas redes privadas; teste o hotspot/travel router |
 | “Conectando ao enxame…” para sempre | tracker bloqueado, host fechou a aba ou está em outra rede | confira a internet do hotspot; mantenha a aba do host aberta |
 | Direto não conecta, mas `?relay=1` funciona | rede bloqueando WebRTC direto | use o modo TURN; a demo continua |
+| Mapa com uma cor só no C | todas as peças recebidas até agora vieram de um único peer | aguarde mais peças/peers; confirme que B já está semeando e que a conexão B↔C apareceu |
+| Peças escuras ou cinzas | peças ainda faltando ou de origem desconhecida | aguarde o download; peças faltando ficam escuras e origem desconhecida fica cinza |
 | Vídeo não toca | codec não suportado pelo navegador | use MP4 H.264/AAC; o botão Salvar sempre entrega o arquivo |
-| A sala some depois de alguns minutos | a aba do host ficou em segundo plano ou dormiu | mantenha a aba ativa, desative a suspensão do notebook |
-| Arquivo muito grande trava o navegador | o cliente usa memória para montar o Blob | use um clipe de 20–50 MB para a apresentação |
+| A sala expira em 120 s | o host parou de enviar heartbeat (aba fechada, suspensa ou em segundo plano) | mantenha a aba do host aberta e ativa, desative a suspensão do notebook |
+| Arquivo muito grande trava o navegador | o cliente usa memória para montar o Blob | use um clipe de 30–50 MB para a apresentação |
 
 ## Limitações e privacidade
 
 - WebTorrent é WebRTC: não é compatível com clientes BitTorrent tradicionais (qBittorrent etc.).
-- O host precisa manter a aba aberta; os peers precisam manter a página aberta para continuar semeando.
-- O download é em memória no navegador. Um filme de 1 GB não é o alvo; um clipe de 20–50 MB é.
+- O host precisa manter a aba aberta; os peers precisam manter a página aberta para continuar semeando. A sala expira em 120 s sem heartbeat do host.
+- O download é em memória no navegador. Um filme de 1 GB não é o alvo; um clipe de 30–50 MB é.
 - Não há retomada: recarregar a página reinicia o download.
+- O mapa de peças é por navegador: mostra quem contribuiu para aquele dispositivo, não um mapa global do enxame. A cor indica o par que mais enviou bytes da peça.
+- O host não repassa os dados para os outros clientes: ele é apenas um peer que tem o arquivo completo. Os navegadores trocam peças diretamente entre si.
 - Qualquer pessoa na rede com o endereço pode ver e entrar nas salas. Não há login. Use em rede confiável.
 - O tracker público vê o infohash e os IPs dos peers; o conteúdo não passa por ele. Em `?relay=1`/quando o direto falha, o TURN do host retransmite os bytes.
 - Use somente conteúdo que você tem direito de compartilhar. Para a demo, prefira um clipe Creative Commons (Big Buck Bunny, Sintel).

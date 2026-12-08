@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react'
 import { formatBytes, formatDuration, formatPercent, formatSpeed } from '../format'
-import type { ActivityItem, AppConfig, Room, RoomSession, TorrentSnapshot } from '../types'
+import type { AppConfig, PeerTraffic, Room, RoomSession, TorrentSnapshot } from '../types'
 import { PieceGrid } from './PieceGrid'
 import { PlayerDialog } from './PlayerDialog'
 import { QRPanel } from './QRPanel'
+import './RoomView.css'
 
 interface RoomViewProps {
   config: AppConfig
   session: RoomSession
   snapshot: TorrentSnapshot
   verified: ReadonlySet<number>
-  events: ActivityItem[]
+  pieceOwners: ReadonlyMap<number, string>
+  peers: PeerTraffic[]
   error: string | null
   rooms: Room[]
   connected: boolean
@@ -25,7 +27,8 @@ export function RoomView({
   session,
   snapshot,
   verified,
-  events,
+  pieceOwners,
+  peers,
   error,
   rooms,
   connected,
@@ -50,11 +53,8 @@ export function RoomView({
   const length = snapshot.length || room.size
   const isListed = rooms.some((item) => item.id === room.id)
   const hostGone = role === 'peer' && connected && !isListed
-  const sharing = role === 'host' || snapshot.done || snapshot.uploaded > 64 * 1024
   const status = role === 'host' ? 'Semeando' : snapshot.done ? 'Semeando' : snapshot.ready ? 'Baixando' : 'Conectando'
   const statusClass = snapshot.done || role === 'host' ? 'is-seeding' : snapshot.ready ? 'is-downloading' : 'is-connecting'
-  const ratioText =
-    Number.isFinite(snapshot.ratio) && snapshot.ratio > 0 && snapshot.ratio < 100 ? snapshot.ratio.toFixed(2) : '—'
 
   useEffect(() => {
     if (role !== 'host' && (snapshot.done || snapshot.progress >= 0.999)) return
@@ -80,9 +80,14 @@ export function RoomView({
   }
 
   return (
-    <main className="room">
-      <div className="room-top">
-        <button className="back-button" type="button" onClick={() => setConfirming(true)}>
+    <main className="room rv-room">
+      <header className="room-top">
+        <button
+          className="back-button"
+          type="button"
+          onClick={() => setConfirming(true)}
+          aria-label="Voltar para a lista de salas"
+        >
           <span aria-hidden="true">←</span> Salas
         </button>
         <div className="room-identity">
@@ -91,12 +96,12 @@ export function RoomView({
             {status}
           </span>
           <h1>{room.name}</h1>
-          <p className="room-subtitle">
+          <p className="room-subtitle rv-file-line">
             {room.fileName} <span aria-hidden="true">·</span> {formatBytes(room.size)}{' '}
-            <span aria-hidden="true">·</span> {pieceCount} peças <span aria-hidden="true">·</span> por {room.hostName}
+            <span aria-hidden="true">·</span> {pieceCount} peças
           </p>
         </div>
-      </div>
+      </header>
 
       {error && (
         <div className="message message--error" role="alert">
@@ -115,20 +120,29 @@ export function RoomView({
 
       <div className="room-layout">
         <section className="progress-panel" aria-labelledby="progress-heading">
-          <div className="progress-head">
+          <div className="progress-head rv-progress-head">
             <div>
-              <p className="section-kicker" id="progress-heading">
-                {role === 'host' ? 'Sessão aberta' : 'Nesta sessão'}
-              </p>
+              <h2 className="sr-only" id="progress-heading">
+                Progresso da sala
+              </h2>
               <div className="progress-percent" aria-live="polite">
                 {formatPercent(progress)}
               </div>
             </div>
-            <div className={`sharing-badge${sharing ? ' is-active' : ''}`}>
-              <span className="sharing-arrow" aria-hidden="true">↑</span>
-              {role === 'host' ? 'semeando' : sharing ? 'compartilhando' : 'baixando'}
-              <strong>{formatSpeed(snapshot.uploadSpeed)}</strong>
-            </div>
+            <dl className="rv-traffic" aria-label="Tráfego atual">
+              <div>
+                <dt>Pares</dt>
+                <dd>{snapshot.numPeers}</dd>
+              </div>
+              <div>
+                <dt>Download</dt>
+                <dd>{formatSpeed(snapshot.downloadSpeed)}</dd>
+              </div>
+              <div>
+                <dt>Upload</dt>
+                <dd>{formatSpeed(snapshot.uploadSpeed)}</dd>
+              </div>
+            </dl>
           </div>
 
           <div
@@ -145,30 +159,29 @@ export function RoomView({
           <div className="progress-meta">
             <span>
               {role === 'host'
-                ? `${formatBytes(room.size)} no ar`
+                ? `${formatBytes(length)} no ar`
                 : `${formatBytes(snapshot.downloaded)} de ${formatBytes(length)}`}
             </span>
             <span>
               {role === 'host'
-                ? `${snapshot.numPeers} ${snapshot.numPeers === 1 ? 'par conectado' : 'pares conectados'}`
+                ? 'semeando'
                 : snapshot.done
                   ? 'download concluído'
                   : snapshot.ready
-                    ? `${formatSpeed(snapshot.downloadSpeed)} · ${formatDuration(snapshot.timeRemaining)} restantes`
+                    ? `${formatDuration(snapshot.timeRemaining)} restantes`
                     : 'conectando ao enxame…'}
             </span>
           </div>
 
           {role === 'peer' && !snapshot.ready && (
             <p className="waiting-line">
-              <span className="spinner" aria-hidden="true" /> Procurando o host e os outros pares na rede. Mantenha esta
-              aba aberta.
+              <span className="spinner" aria-hidden="true" /> Procurando o host e os outros pares…
             </p>
           )}
 
-          <PieceGrid pieceCount={pieceCount} verified={verified} />
+          <PieceGrid pieceCount={pieceCount} verified={verified} owners={pieceOwners} peers={peers} />
 
-          <div className="room-actions">
+          <div className="room-actions rv-actions">
             <button
               className="button button--primary button--large"
               type="button"
@@ -192,83 +205,35 @@ export function RoomView({
           </div>
         </section>
 
-        <aside className="room-side">
+        <div className="room-side rv-side">
           {role === 'host' && (
-            <section className="host-invite">
+            <div className="rv-invite">
               <QRPanel url={config.lanURL} compact />
-              <p className="side-note">Mantenha esta aba aberta. Fechar a sala remove o anúncio para novos dispositivos.</p>
-            </section>
+              <p className="side-note rv-side-note">Mantenha esta aba aberta.</p>
+            </div>
           )}
 
-          <section className="side-panel" aria-labelledby="stats-title">
-            <div className="side-heading">
-              <h2 id="stats-title">Nesta sala</h2>
-              <span className="side-live">{role === 'host' ? 'você é o host' : 'você entrou'}</span>
-            </div>
-            <div className="stats">
-              <div className="stat">
-                <span>Pares</span>
-                <strong>{snapshot.numPeers}</strong>
+          <section className="side-panel rv-stats-panel" aria-labelledby="stats-title">
+            <h2 className="sr-only" id="stats-title">
+              Estatísticas da sala
+            </h2>
+            <dl className="rv-stats">
+              <div>
+                <dt>Pares</dt>
+                <dd>{snapshot.numPeers}</dd>
               </div>
-              <div className="stat">
-                <span>Download</span>
-                <strong>{formatSpeed(snapshot.downloadSpeed)}</strong>
+              <div>
+                <dt>Baixado</dt>
+                <dd>{role === 'host' ? formatBytes(room.size) : formatBytes(snapshot.downloaded)}</dd>
               </div>
-              <div className="stat">
-                <span>Upload</span>
-                <strong>{formatSpeed(snapshot.uploadSpeed)}</strong>
+              <div>
+                <dt>Enviado</dt>
+                <dd>{formatBytes(snapshot.uploaded)}</dd>
               </div>
-              <div className="stat">
-                <span>Enviado</span>
-                <strong>{formatBytes(snapshot.uploaded)}</strong>
-              </div>
-              <div className="stat">
-                <span>Baixado</span>
-                <strong>{role === 'host' ? formatBytes(room.size) : formatBytes(snapshot.downloaded)}</strong>
-              </div>
-              <div className="stat">
-                <span>{role === 'host' ? 'Peças' : 'Proporção'}</span>
-                <strong>{role === 'host' ? `${verified.size}/${pieceCount}` : ratioText}</strong>
-              </div>
-            </div>
-            <p className={`side-note${sharing ? ' is-good' : ''}`}>
-              {role === 'host'
-                ? 'A sua aba é a fonte inicial. Os outros navegadores recebem e repassam peças entre si.'
-                : sharing
-                  ? 'Você já está enviando peças para a turma. Esse é o enxame funcionando.'
-                  : 'Quando as primeiras peças chegarem, esta aba também começa a enviar para os outros.'}
-            </p>
+            </dl>
+            {role === 'peer' && <p className="side-note rv-side-note">Deixe esta aba aberta para semear.</p>}
           </section>
-
-          {role === 'peer' && (
-            <section className="side-panel side-panel--quiet">
-              <h2>O que acontece agora</h2>
-              <p>
-                O navegador baixa peças de vários pares e verifica cada uma pelo hash do torrent. O que já chegou é
-                enviado adiante automaticamente.
-              </p>
-              <p className="mono-line">infohash {room.infoHash.slice(0, 12)}…</p>
-            </section>
-          )}
-
-          <section className="activity" aria-labelledby="activity-title">
-            <div className="side-heading">
-              <h2 id="activity-title">Diário da sala</h2>
-            </div>
-            {events.length === 0 ? (
-              <p className="activity-empty">A sala está começando.</p>
-            ) : (
-              <ol className="activity-list">
-                {events.map((item) => (
-                  <li key={item.id} className={`activity-item activity-item--${item.tone}`}>
-                    <span className="activity-dot" aria-hidden="true" />
-                    <span>{item.text}</span>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
-        </aside>
+        </div>
       </div>
 
       {showPlayer && playerSrc && (
@@ -283,10 +248,16 @@ export function RoomView({
 
       {confirming && (
         <div className="confirm-overlay" role="presentation" onMouseDown={() => setConfirming(false)}>
-          <div className="confirm-card" role="dialog" aria-modal="true" onMouseDown={(e) => e.stopPropagation()}>
-            <p className="section-kicker">{role === 'host' ? 'Fechar a sessão' : 'Deixar a sala'}</p>
-            <h2>{role === 'host' ? 'Encerrar a sala?' : 'Sair da sala?'}</h2>
-            <p>
+          <div
+            className="confirm-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="confirm-title"
+            aria-describedby="confirm-copy"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <h2 id="confirm-title">{role === 'host' ? 'Encerrar a sala?' : 'Sair da sala?'}</h2>
+            <p id="confirm-copy">
               {role === 'host'
                 ? 'A sala sai da lista para novos dispositivos. Quem já está conectado pode continuar baixando entre si.'
                 : 'O download parcial será descartado. Você pode entrar de novo enquanto a sala estiver no ar.'}

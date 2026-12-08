@@ -7,25 +7,14 @@ import type { AppConfig } from './types'
 import { useRooms } from './useRooms'
 import { useTorrentRoom } from './useTorrentRoom'
 
-const DEMO_KEY = 'movtorrent.demo'
-
-function readDemoMode(): boolean {
-  try {
-    return localStorage.getItem(DEMO_KEY) !== 'off'
-  } catch {
-    return true
-  }
-}
-
 export default function App() {
   const [config, setConfig] = useState<AppConfig | null>(null)
   const [configError, setConfigError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
-  const [demoMode, setDemoMode] = useState(readDemoMode)
 
   const roomsState = useRooms()
   const forceRelay = new URLSearchParams(window.location.search).get('relay') === '1'
-  const torrent = useTorrentRoom(config, demoMode, forceRelay)
+  const torrent = useTorrentRoom(config, forceRelay)
 
   useEffect(() => {
     let alive = true
@@ -45,19 +34,10 @@ export default function App() {
     document.title = torrent.session ? `${torrent.session.room.name} · MovTorrent` : 'MovTorrent · cinema em pedaços'
   }, [torrent.session])
 
-  function toggleDemo(value: boolean) {
-    setDemoMode(value)
-    try {
-      localStorage.setItem(DEMO_KEY, value ? 'on' : 'off')
-    } catch {
-      // localStorage is optional.
-    }
-  }
-
   if (configError && !config) {
     return (
       <div className="app">
-        <Header demoMode={demoMode} onToggleDemo={toggleDemo} />
+        <Header />
         <main className="center-screen">
           <div className="error-panel">
             <p className="section-kicker">Servidor fora do ar</p>
@@ -86,7 +66,7 @@ export default function App() {
   if (!config) {
     return (
       <div className="app">
-        <Header demoMode={demoMode} onToggleDemo={toggleDemo} />
+        <Header />
         <main className="center-screen">
           <div className="loading-screen">
             <span className="spinner spinner--large" aria-hidden="true" />
@@ -100,7 +80,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <Header demoMode={demoMode} onToggleDemo={toggleDemo} />
+      <Header />
 
       {torrent.session ? (
         <RoomView
@@ -108,7 +88,8 @@ export default function App() {
           session={torrent.session}
           snapshot={torrent.snapshot}
           verified={torrent.verified}
-          events={torrent.events}
+          pieceOwners={torrent.pieceOwners}
+          peers={torrent.peers}
           error={torrent.error}
           rooms={roomsState.rooms}
           connected={roomsState.connected}
@@ -134,8 +115,7 @@ export default function App() {
 
       <footer className="footer">
         <span>MovTorrent {config.version}</span>
-        <span>O arquivo não passa pelo servidor. Use conteúdo que você pode compartilhar.</span>
-        <span>{config.turnEnabled ? 'TURN local ativo' : 'Conexão direta'}</span>
+        <span>O arquivo não passa pelo servidor.</span>
       </footer>
     </div>
   )

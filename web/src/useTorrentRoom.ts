@@ -1,23 +1,16 @@
 import MemoryChunkStore from 'memory-chunk-store'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { Wire } from 'bittorrent-protocol'
 import type WebTorrentClient from 'webtorrent'
 import type { Torrent } from 'webtorrent'
 import { createRoom, deleteRoom, heartbeatRoom } from './api'
 import { defaultRoomName } from './format'
 import { WebTorrent } from './webtorrent'
-import type {
-  ActivityItem,
-  AppConfig,
-  Role,
-  Room,
-  RoomSession,
-  TorrentSnapshot,
-} from './types'
+import type { AppConfig, PeerTraffic, Role, Room, RoomSession, TorrentSnapshot } from './types'
 
 const PIECE_LENGTH = 256 * 1024
-const DEMO_HOST_UPLOAD = 3 * 1024 * 1024
-const DEMO_PEER_DOWNLOAD = 1.5 * 1024 * 1024
 const HEARTBEAT_MS = 8000
+const POLL_MS = 500
 
 const emptySnapshot: TorrentSnapshot = {
   ready: false,
@@ -36,37 +29,26 @@ const emptySnapshot: TorrentSnapshot = {
   fileName: '',
 }
 
+interface PeerTrack {
+  wire: Wire
+  detach: () => void
+}
+
 interface TorrentRoomApi {
   session: RoomSession | null
   snapshot: TorrentSnapshot
   verified: ReadonlySet<number>
-  events: ActivityItem[]
+  peers: PeerTraffic[]
+  pieceOwners: ReadonlyMap<number, string>
   error: string | null
   busy: boolean
   playerURL: string | null
-  startHost: (file: File, title: string, hostName: string) => Promise<boolean>
+  startHost: (file: File) => Promise<boolean>
   joinRoom: (room: Room) => Promise<boolean>
   closeSession: () => Promise<void>
   openPlayer: () => Promise<string | null>
   downloadFile: () => Promise<void>
   clearError: () => void
-}
-
-function applyDemoLimits(client: WebTorrentClient, role: Role, demo: boolean) {
-  if (!demo) {
-    client.throttleDownload(-1)
-    client.throttleUpload(-1)
-    return
-  }
-  if (role === 'host') {
-    // The host is the initial source; limiting its upload makes the swarm
-    // visible and forces peers to exchange pieces with each other.
-    client.throttleUpload(DEMO_HOST_UPLOAD)
-    client.throttleDownload(-1)
-  } else {
-    client.throttleDownload(DEMO_PEER_DOWNLOAD)
-    client.throttleUpload(-1)
-  }
 }
 
 function errorMessage(err: unknown): string {
@@ -75,11 +57,12 @@ function errorMessage(err: unknown): string {
   return 'Erro inesperado no torrent'
 }
 
-export function useTorrentRoom(config: AppConfig | null, demoMode: boolean, forceRelay = false): TorrentRoomApi {
+export function useTorrentRoom(config: AppConfig | null, forceRelay = false): TorrentRoomApi {
   const [session, setSession] = useState<RoomSession | null>(null)
   const [snapshot, setSnapshot] = useState<TorrentSnapshot>(emptySnapshot)
   const [verified, setVerified] = useState<ReadonlySet<number>>(new Set())
-  const [events, setEvents] = useState<ActivityItem[]>([])
+  const [peers, setPeers] = useState<PeerTraffic[]>([])
+  const [pieceOwners, setPieceOwners] = useState<ReadonlyMap<number, string>>(new Map())
   const [error, setError] = useState<string | null>(
     WebTorrent.WEBRTC_SUPPORT ? null : 'Este navegador não suporta WebRTC. Use Chrome, Edge ou Firefox atualizado.',
   )
@@ -91,22 +74,100 @@ export function useTorrentRoom(config: AppConfig | null, demoMode: boolean, forc
   const sessionRef = useRef<RoomSession | null>(null)
   const heartbeatRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const playerURLRef = useRef<string | null>(null)
-  const activityID = useRef(0)
-  const lastPieceLog = useRef(0)
-  const lastPeerLog = useRef(0)
   const mounted = useRef(true)
 
-  const addActivity = useCallback((text: string, tone: ActivityItem['tone'] = 'neutral') => {
-    if (!mounted.current) return
-    activityID.current += 1
-    const item: ActivityItem = { id: activityID.current, text, tone }
-    setEvents((prev) => [item, ...prev].slice(0, 8))
-  }, [])
+  // Active wires are tracked separately from the labels: labels live for the
+  // whole session so pieces can still be credited to a peer that already left.
+  const peersRef = useRef<Map<string, PeerTrack>>(new Map())
+  const peerLabelsRef = useRef<Map<string, string>>(new Map())
+  const registeredWiresRef = useRef<Set<Wire>>(new Set())
+  const pieceContribRef = useRef<Map<number, Map<string, number>>>(new Map())
+  const labelID = useRef(0)
+  const fallbackID = useRef(0)
 
   const updateSession = useCallback((next: RoomSession | null) => {
     sessionRef.current = next
     if (mounted.current) setSession(next)
   }, [])
+
+  const publishPeers = useCallback(() => {
+    const list: PeerTraffic[] = []
+    peerLabelsRef.current.forEach((label, id) => {
+      list.push({ id, label })
+    })
+    if (mounted.current) setPeers(list)
+  }, [])
+
+  const resetTorrentState = useCallback(() => {
+    peersRef.current.forEach((peer) => peer.detach())
+    peersRef.current.clear()
+    registeredWiresRef.current.clear()
+    peerLabelsRef.current.clear()
+    pieceContribRef.current.clear()
+    labelID.current = 0
+    fallbackID.current = 0
+    if (mounted.current) {
+      setPeers([])
+      setPieceOwners(new Map())
+    }
+  }, [])
+
+  const registerWire = useCallback(
+    (wire: Wire) => {
+      if (registeredWiresRef.current.has(wire)) return
+      registeredWiresRef.current.add(wire)
+
+      let id = wire.peerId
+      if (!id) {
+        fallbackID.current += 1
+        id = `par-${fallbackID.current}`
+      }
+
+      // A peer can reconnect with a fresh wire while the old one is still
+      // around. Detach the superseded handlers so contributions are not
+      // counted twice.
+      const previous = peersRef.current.get(id)
+      if (previous && previous.wire !== wire) {
+        previous.detach()
+        registeredWiresRef.current.delete(previous.wire)
+      }
+
+      // Labels outlive their wire so pieces received before a peer left keep
+      // a readable source in the legend.
+      if (!peerLabelsRef.current.has(id)) {
+        labelID.current += 1
+        peerLabelsRef.current.set(id, `Par ${labelID.current}`)
+        publishPeers()
+      }
+
+      const onPiece = (index: number, _offset: number, buffer: { length: number }) => {
+        const bytes = buffer.length
+        if (!Number.isFinite(bytes) || bytes <= 0) return
+        let contributions = pieceContribRef.current.get(index)
+        if (!contributions) {
+          contributions = new Map<string, number>()
+          pieceContribRef.current.set(index, contributions)
+        }
+        contributions.set(id, (contributions.get(id) ?? 0) + bytes)
+      }
+
+      const detach = () => {
+        wire.removeListener('piece', onPiece)
+        wire.removeListener('close', onClose)
+      }
+      function onClose() {
+        detach()
+        registeredWiresRef.current.delete(wire)
+        if (peersRef.current.get(id)?.wire === wire) peersRef.current.delete(id)
+      }
+
+      wire.on('piece', onPiece)
+      wire.once('close', onClose)
+
+      peersRef.current.set(id, { wire, detach })
+    },
+    [publishPeers],
+  )
 
   const stopHeartbeat = useCallback(() => {
     if (heartbeatRef.current) {
@@ -170,17 +231,6 @@ export function useTorrentRoom(config: AppConfig | null, demoMode: boolean, forc
     }
   }, [stopHeartbeat])
 
-  useEffect(() => {
-    const client = clientRef.current
-    if (!client) return
-    if (!session) {
-      client.throttleDownload(-1)
-      client.throttleUpload(-1)
-      return
-    }
-    applyDemoLimits(client, session.role, demoMode)
-  }, [demoMode, session])
-
   // Poll the torrent for aggregate stats. Piece completion is event-driven so
   // the grid can react as each piece is verified.
   useEffect(() => {
@@ -207,13 +257,44 @@ export function useTorrentRoom(config: AppConfig | null, demoMode: boolean, forc
       })
     }
     tick()
-    const id = setInterval(tick, 500)
+    const id = setInterval(tick, POLL_MS)
     return () => clearInterval(id)
   }, [session])
 
   const attachTorrent = useCallback((torrent: Torrent, role: Role, room: Room) => {
     torrentRef.current = torrent
     setVerified(new Set())
+    resetTorrentState()
+
+    const pieceTotal = () => torrent.pieces.length || room.pieceCount
+
+    // Dominant source for a piece: the peer that sent the most payload bytes.
+    // Ties keep the first contributor in insertion order. The host always owns
+    // every piece locally because the file is its original source.
+    const ownerFor = (index: number): string => {
+      if (role === 'host') return 'local'
+      const contributions = pieceContribRef.current.get(index)
+      if (!contributions || contributions.size === 0) return 'unknown'
+      let owner = 'unknown'
+      let best = -1
+      contributions.forEach((bytes, peerId) => {
+        if (bytes > best) {
+          best = bytes
+          owner = peerId
+        }
+      })
+      return owner
+    }
+
+    const markOwner = (index: number) => {
+      const owner = ownerFor(index)
+      setPieceOwners((prev) => {
+        if (prev.get(index) === owner) return prev
+        const next = new Map(prev)
+        next.set(index, owner)
+        return next
+      })
+    }
 
     torrent.on('verified', (index: number) => {
       setVerified((prev) => {
@@ -222,33 +303,29 @@ export function useTorrentRoom(config: AppConfig | null, demoMode: boolean, forc
         next.add(index)
         return next
       })
-      const now = Date.now()
-      if (now - lastPieceLog.current > 350) {
-        lastPieceLog.current = now
-        addActivity(`Peça ${index + 1} verificada`, 'good')
-      }
+      markOwner(index)
     })
 
-    torrent.on('wire', () => {
-      const now = Date.now()
-      if (now - lastPeerLog.current > 800) {
-        lastPeerLog.current = now
-        addActivity('Novo par conectado', 'neutral')
-      }
-    })
+    torrent.on('wire', (wire: Wire) => registerWire(wire))
+    for (const wire of torrent.wires) registerWire(wire)
 
     torrent.on('done', () => {
-      const count = torrent.pieces.length || room.pieceCount
+      const count = pieceTotal()
       setVerified(new Set(Array.from({ length: count }, (_, i) => i)))
-      addActivity(
-        role === 'host' ? 'Sala semeando para a turma' : 'Download concluído. Você está semeando agora.',
-        'good',
-      )
+      setPieceOwners((prev) => {
+        const next = new Map(prev)
+        let changed = false
+        for (let i = 0; i < count; i++) {
+          if (next.has(i)) continue
+          next.set(i, ownerFor(i))
+          changed = true
+        }
+        return changed ? next : prev
+      })
     })
 
     torrent.on('error', (err: Error | string) => {
       setError(errorMessage(err))
-      addActivity(`Erro no torrent: ${errorMessage(err)}`, 'warn')
     })
 
     torrent.on('warning', (err: Error | string) => {
@@ -256,12 +333,15 @@ export function useTorrentRoom(config: AppConfig | null, demoMode: boolean, forc
     })
 
     if (role === 'host') {
-      const count = torrent.pieces.length || room.pieceCount
+      const count = pieceTotal()
       setVerified(new Set(Array.from({ length: count }, (_, i) => i)))
+      const owners = new Map<number, string>()
+      for (let i = 0; i < count; i++) owners.set(i, 'local')
+      setPieceOwners(owners)
     }
-  }, [addActivity])
+  }, [registerWire, resetTorrentState])
 
-  const startHost = useCallback(async (file: File, title: string, hostName: string): Promise<boolean> => {
+  const startHost = useCallback(async (file: File): Promise<boolean> => {
     const client = clientRef.current
     if (!client) {
       setError('O cliente torrent ainda não está pronto. Tente novamente em instantes.')
@@ -269,7 +349,6 @@ export function useTorrentRoom(config: AppConfig | null, demoMode: boolean, forc
     }
     setBusy(true)
     setError(null)
-    setEvents([])
     setPlayerURL(null)
     if (playerURLRef.current) {
       URL.revokeObjectURL(playerURLRef.current)
@@ -303,15 +382,14 @@ export function useTorrentRoom(config: AppConfig | null, demoMode: boolean, forc
 
       const pieceLength = torrent.pieceLength || PIECE_LENGTH
       const pieceCount = torrent.pieces.length || Math.max(1, Math.ceil((torrent.length || file.size) / pieceLength))
-      const name = title.trim() || defaultRoomName(file.name)
       const response = await createRoom({
-        name,
+        name: defaultRoomName(file.name),
         fileName: file.name,
         size: file.size,
         infoHash: torrent.infoHash,
         pieceCount,
         pieceLength,
-        hostName: hostName.trim() || 'Anfitrião',
+        hostName: 'Anfitrião',
         mimeType: file.type,
       })
 
@@ -319,7 +397,6 @@ export function useTorrentRoom(config: AppConfig | null, demoMode: boolean, forc
       attachTorrent(torrent, 'host', response.room)
       updateSession(nextSession)
       startHeartbeat(response.room, response.token)
-      addActivity('Sala no ar. Mostre o QR para a turma entrar.', 'good')
       setBusy(false)
       return true
     } catch (err) {
@@ -330,7 +407,7 @@ export function useTorrentRoom(config: AppConfig | null, demoMode: boolean, forc
       setBusy(false)
       return false
     }
-  }, [addActivity, attachTorrent, config, startHeartbeat, updateSession])
+  }, [attachTorrent, config, startHeartbeat, updateSession])
 
   const joinRoom = useCallback(async (room: Room): Promise<boolean> => {
     const client = clientRef.current
@@ -340,7 +417,6 @@ export function useTorrentRoom(config: AppConfig | null, demoMode: boolean, forc
     }
     setBusy(true)
     setError(null)
-    setEvents([])
     setPlayerURL(null)
     if (playerURLRef.current) {
       URL.revokeObjectURL(playerURLRef.current)
@@ -355,13 +431,9 @@ export function useTorrentRoom(config: AppConfig | null, demoMode: boolean, forc
           store: MemoryChunkStore,
           strategy: 'rarest',
         } as never,
-        () => {
-          addActivity('Metadados recebidos. Começando a baixar peças.', 'neutral')
-        },
       )
       attachTorrent(torrent, 'peer', room)
       updateSession({ role: 'peer', room })
-      addActivity('Conectando ao enxame…', 'neutral')
       setBusy(false)
       return true
     } catch (err) {
@@ -369,7 +441,7 @@ export function useTorrentRoom(config: AppConfig | null, demoMode: boolean, forc
       setBusy(false)
       return false
     }
-  }, [addActivity, attachTorrent, config, updateSession])
+  }, [attachTorrent, config, updateSession])
 
   const closeSession = useCallback(async () => {
     stopHeartbeat()
@@ -381,7 +453,7 @@ export function useTorrentRoom(config: AppConfig | null, demoMode: boolean, forc
     torrentRef.current = null
     setVerified(new Set())
     setSnapshot(emptySnapshot)
-    setEvents([])
+    resetTorrentState()
     setError(null)
     setPlayerURL(null)
 
@@ -396,7 +468,7 @@ export function useTorrentRoom(config: AppConfig | null, demoMode: boolean, forc
     if (client && torrent) {
       await client.remove(torrent, { destroyStore: true }).catch(() => undefined)
     }
-  }, [stopHeartbeat, updateSession])
+  }, [resetTorrentState, stopHeartbeat, updateSession])
 
   const ensureBlobURL = useCallback(async (): Promise<string | null> => {
     if (playerURLRef.current) return playerURLRef.current
@@ -443,7 +515,8 @@ export function useTorrentRoom(config: AppConfig | null, demoMode: boolean, forc
     session,
     snapshot,
     verified: new Set(verified),
-    events,
+    peers,
+    pieceOwners,
     error,
     busy,
     playerURL,
