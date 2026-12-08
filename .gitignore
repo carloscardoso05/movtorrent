@@ -1,0 +1,15 @@
+# Build artifacts
+bin/
+
+# Local agent/browser artifacts
+.playwright-mcp/
+
+# Benchmark output
+results/
+
+# Partial media files
+*.part
+*.tmp
+
+# Frontend dependencies (the UI build in web/dist is tracked on purpose)
+web/node_modules/

@@ -188,7 +188,7 @@ func main() {
 			panic(err)
 		}
 
-		fmt.Println("Bootpeer Address:", addrs[0], "\n")
+		fmt.Println("Bootpeer Address:", addrs[0])
 
 		pref := cid.Prefix{
 			Version:  1,
